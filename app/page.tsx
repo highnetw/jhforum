@@ -1,43 +1,46 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { FormEvent, useState } from 'react'
 
-export default function Home() {
-  const router = useRouter()
-  const [pin, setPin] = useState('')
-  const [error, setError] = useState(false)
+export default function LoginPage() {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
   const [shake, setShake] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  function handlePinInput(num: string) {
-    if (pin.length >= 4) return
-    const newPin = pin + num
-    setPin(newPin)
-    setError(false)
-
-    if (newPin.length === 4) {
-      if (newPin === '9999') {
-        router.push('/home')
-      } else {
-        setShake(true)
-        setError(true)
-        setTimeout(() => {
-          setPin('')
-          setShake(false)
-        }, 600)
-      }
-    }
+  function fail(message: string) {
+    setError(message)
+    setShake(true)
+    setTimeout(() => setShake(false), 600)
   }
 
-  function handleDelete() {
-    setPin(prev => prev.slice(0, -1))
-    setError(false)
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!password) return
+    setSubmitting(true)
+    setError('')
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+      if (res.ok) {
+        window.location.href = '/home'
+        return
+      }
+      setPassword('')
+      fail(res.status === 401 ? 'Wrong password. Please try again.' : 'Login failed. Please try again later.')
+    } catch {
+      fail('Network error. Please try again.')
+    }
+    setSubmitting(false)
   }
 
   return (
-    <main className="min-h-screen relative overflow-hidden bg-indigo-900 flex flex-col items-center justify-center">
+    <main className="min-h-screen relative overflow-hidden bg-indigo-900 flex flex-col items-center justify-center px-4">
 
-      {/* 무빙 백그라운드 */}
+      {/* Moving background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <style>{`
           @keyframes moveDiagonal {
@@ -71,80 +74,43 @@ export default function Home() {
         }} />
       </div>
 
-      {/* 로고 */}
+      {/* Logo */}
       <div className="relative z-10 text-center mb-10">
         <div className="flex justify-center mb-4">
-          <img src="/icon-192x192.png" style={{width: '150px', height: '96px'}} className="rounded-3xl shadow-2xl" />
-
+          <img src="/icon-192x192.png" alt="JH Forum" style={{width: '150px', height: '96px'}} className="rounded-3xl shadow-2xl" />
         </div>
         <h1 className="text-3xl font-bold text-white">JH Forum</h1>
         <p className="text-indigo-300 mt-2 text-lg font-medium">우리들의 소중한 모임 기록</p>
-
         <p className="text-indigo-400 mt-1 text-sm">Since 30+ Years</p>
       </div>
 
-      {/* PIN 입력 */}
-      <div className={`relative z-10 ${shake ? 'shake' : ''}`}>
-
-        {/* 점 표시 */}
-        <div className="flex justify-center gap-4 mb-6">
-          {[0, 1, 2, 3].map(i => (
-            <div key={i} className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
-              i < pin.length
-                ? error ? 'bg-red-400 border-red-400' : 'bg-white border-white'
-                : 'bg-transparent border-white/40'
-            }`} />
-          ))}
-        </div>
-
-        {error && (
-          <p className="text-red-400 text-sm text-center mb-4">비밀번호가 틀렸어요</p>
-        )}
-
-        {/* 숫자 키패드 */}
-        <div className="grid grid-cols-3 gap-3 w-72">
-          {['1','2','3','4','5','6','7','8','9','','0','⌫'].map((key, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                if (key === '⌫') handleDelete()
-                else if (key !== '') handlePinInput(key)
-              }}
-              className={`h-16 rounded-2xl text-xl font-semibold transition-all duration-150 ${
-                key === ''
-                  ? 'invisible'
-                  : key === '⌫'
-                  ? 'bg-white/10 text-white hover:bg-white/20 active:scale-95'
-                  : 'bg-white/10 text-white hover:bg-white/20 active:scale-95 active:bg-white/30'
-              }`}
-            >
-              {key}
-            </button>
-          ))}
-        </div>
-
-        {/* 숨겨진 input - 모바일 숫자 키보드용 */}
+      {/* Password form */}
+      <form onSubmit={handleSubmit} className={`relative z-10 w-full max-w-xs ${shake ? 'shake' : ''}`}>
+        <label htmlFor="password" className="sr-only">Password</label>
         <input
-          type="tel"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={pin}
-          onChange={e => {
-            const val = e.target.value.replace(/\D/g, '').slice(0, 4)
-            setPin(val)
-            if (val.length === 4) {
-              if (val === '9999') {
-                router.push('/home')
-              } else {
-                setShake(true)
-                setError(true)
-                setTimeout(() => { setPin(''); setShake(false) }, 600)
-              }
-            }
-          }}
-          className="opacity-0 absolute w-0 h-0"
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          placeholder="Password"
+          value={password}
+          onChange={e => { setPassword(e.target.value); setError('') }}
+          className={`w-full rounded-2xl bg-white/10 text-white placeholder-white/40 px-4 py-4 text-lg text-center outline-none border-2 transition ${
+            error ? 'border-red-400' : 'border-white/20 focus:border-white/60'
+          }`}
         />
-      </div>
+
+        {error && <p className="text-red-400 text-sm text-center mt-3">{error}</p>}
+
+        <button
+          type="submit"
+          disabled={submitting || !password}
+          className="w-full mt-4 h-14 rounded-2xl bg-white/20 text-white text-lg font-semibold hover:bg-white/30 active:scale-95 transition disabled:opacity-40"
+        >
+          {submitting ? 'Checking...' : 'Log in'}
+        </button>
+      </form>
     </main>
   )
 }

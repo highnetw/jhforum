@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { apiFetch, jsonInit } from '@/lib/api'
 
 type Member = {
     id: string
@@ -17,24 +17,31 @@ export default function MembersPage() {
     useEffect(() => { fetchMembers() }, [])
 
     async function fetchMembers() {
-        const { data } = await supabase
-            .from('jhf_members')
-            .select('*')
-            .order('is_regular', { ascending: false })
-            .order('name')
-        if (data) setMembers(data)
+        try {
+            setMembers(await apiFetch<Member[]>('/api/members'))
+        } catch (e) {
+            console.error('Failed to load members', e)
+        }
         setLoading(false)
     }
     async function addMember() {
         if (!newName.trim()) return
-        await supabase.from('jhf_members').insert({ name: newName.trim(), is_regular: false })
-        setNewName('')
+        try {
+            await apiFetch('/api/members', jsonInit('POST', { name: newName.trim() }))
+            setNewName('')
+        } catch (e) {
+            alert((e as Error).message)
+        }
         fetchMembers()
     }
 
     async function deleteMember(id: string) {
         if (!confirm('삭제할까요?')) return
-        await supabase.from('jhf_members').delete().eq('id', id)
+        try {
+            await apiFetch(`/api/members/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        } catch (e) {
+            alert((e as Error).message)
+        }
         fetchMembers()
     }
 
